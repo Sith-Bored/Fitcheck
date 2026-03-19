@@ -103,8 +103,29 @@ export function Meals() {
         sodium_mg: selectedFood.sodium_mg * servings,
       });
     } else if (addMode === 'custom') {
+      // 1. FIRST: Save this new food to the user's personal database menu
+      const { data: newFood } = await supabase
+        .from('food_items')
+        .insert({
+          user_id: user.id,
+          name: customFood.name,
+          serving_size: '1 custom serving',
+          calories: customFood.calories,
+          protein_g: customFood.protein_g,
+          carbs_g: customFood.carbs_g,
+          fats_g: customFood.fats_g,
+          fiber_g: customFood.fiber_g,
+          sugar_g: customFood.sugar_g,
+          sodium_mg: customFood.sodium_mg,
+          is_preset: false // This tells Supabase to ONLY show it to this specific user!
+        })
+        .select()
+        .single();
+
+      // 2. SECOND: Log the actual meal for today
       await supabase.from('meal_logs').insert({
         user_id: user.id,
+        food_item_id: newFood?.id || null, // Connects the log to the new food item
         meal_name: customFood.name,
         meal_type: mealType,
         serving_multiplier: 1,
@@ -116,6 +137,9 @@ export function Meals() {
         sugar_g: customFood.sugar_g,
         sodium_mg: customFood.sodium_mg,
       });
+      
+      // 3. THIRD: Refresh the food menu so the new item appears instantly
+      loadFoodItems();
     }
 
     setShowAddModal(false);
